@@ -1,0 +1,17 @@
+{
+  // Workers 上的網站名稱，以及後端入口
+  "name": "travel-checklist-simple",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+
+  // 瀏覽器從 public 資料夾取得樣式和前端程式。
+  "assets": { "directory": "./public" },
+
+  // 後端用 env.DB 存取同一套 D1 資料庫。
+  // 本機試跑可使用下方的測試 ID。公開部署前換成自己的 D1 ID。
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "travel-checklist-simple",
+    "database_id": "11111111-1111-4111-8111-111111111111"
+  }]
+}
