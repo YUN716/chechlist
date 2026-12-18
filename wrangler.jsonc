@@ -1,6 +1,6 @@
 {
   // Workers 上的網站名稱，以及後端入口
-  "name": "travel-checklist-simple",
+  "name": "chechlist",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
 
@@ -12,6 +12,6 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "travel-checklist-simple",
-    "database_id": "11111111-1111-4111-8111-111111111111"
+    "database_id": "39b71c61-a862-4fae-85b0-aebcd66ec8b1"
   }]
 }
