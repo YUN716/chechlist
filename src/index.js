@@ -47,7 +47,7 @@ function redirect(location, ...setCookies) {
 
 function login() {
   return new Response(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Seoul Checklist</title><link rel="stylesheet" href="/style.css"><main><header class="cover"><h1>Seoul Checklist</h1></header>
-    <form method="post" action="/auth/logout"><button type="submit">登出 GitHub</button></form><section><p>用自己的 GitHub 帳號登入，就能在不同裝置使用個人清單。</p><a href="/auth/login">使用 GitHub 登入</a></section></main></html>`,
+    <section><p>用自己的 GitHub 帳號登入，就能在不同裝置使用個人清單。</p><a href="/auth/login">使用 GitHub 登入</a></section></main></html>`,
     { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
 }
 
@@ -121,59 +121,88 @@ function json(data, status = 200) {
   return Response.json(data, { status, headers });
 }
 
-// 2. Worker 入口。
-// GET / 顯示首頁，/api/items 負責讀取、新增、勾選、刪除。
+function checklistPage(owner) {
+  const body = owner
+    ? page.replace("<body>", `<body data-account="${owner}">`)
+    : page.replace("<body>", '<body data-shared="true">')
+      .replace(ownerControls, '<p>共享清單。新增和勾選會同步給清單擁有者。</p>')
+      .replace(categoryButton, "");
+  return new Response(body, {
+    headers: { ...headers, "Content-Type": "text/html; charset=utf-8", "Referrer-Policy": "no-referrer" },
+  });
+}
+
+function validWrite(request) {
+  return request.headers.get("Origin") === origin &&
+    request.headers.get("Content-Type") === "application/json";
+}
+
+async function manageShare(request, db, owner) {
+  if (!["POST", "DELETE"].includes(request.method)) {
+    return json({ error: "不支援此操作。" }, 405);
+  }
+  if (!validWrite(request)) return json({ error: "請從清單頁面操作。" }, 403);
+  if (request.method === "DELETE") {
+    await db.prepare("DELETE FROM checklist_shares WHERE owner = ?").bind(owner).run();
+    return json({ revoked: true });
+  }
+  const token = randomToken();
+  await db.prepare(
+    "INSERT INTO checklist_shares (owner, token_hash) VALUES (?, ?) " +
+    "ON CONFLICT(owner) DO UPDATE SET token_hash = excluded.token_hash",
+  ).bind(owner, await digest(token)).run();
+  return json({ url: origin + "/shared#" + token }, 201);
+}
+
+async function sharedOwner(request, db) {
+  const token = request.headers.get("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+  if (!token) return null;
+  const row = await db.prepare("SELECT owner FROM checklist_shares WHERE token_hash = ?")
+    .bind(await digest(token)).first();
+  return row?.owner ?? null;
+}
+
+async function items(request, db, owner, shared) {
+  if (request.method === "GET") return readItems(db, owner);
+  if (shared && request.method === "DELETE") {
+    return json({ error: "只有清單擁有者可以刪除品項。" }, 403);
+  }
+  if (!["POST", "PATCH", "DELETE"].includes(request.method)) {
+    return json({ error: "不支援此操作。" }, 405);
+  }
+  if (!validWrite(request)) return json({ error: "請從清單頁面操作。" }, 403);
+  const data = await readInput(request);
+  if (!data) return json({ error: "請求格式錯誤或內容太長。" }, 400);
+
+  if (request.method === "POST") return addItem(db, owner, data);
+  if (request.method === "DELETE") return deleteItem(db, owner, data);
+  return setChecked(db, owner, data);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
     if (url.origin !== origin) return json({ error: "找不到頁面。" }, 404);
-    const values = cookies(request);
+
     try {
+      if (url.pathname === "/shared" && request.method === "GET") return checklistPage(null);
+      if (url.pathname === "/api/shared/items") {
+        const owner = await sharedOwner(request, env.DB);
+        return owner
+          ? await items(request, env.DB, owner, true)
+          : json({ error: "分享連結無效或已撤銷。" }, 401);
+      }
+
+      const values = cookies(request);
       if (url.pathname.startsWith("/auth/")) return await authenticate(request, url, env, values);
       const owner = await sessionOwner(env, values);
-      if (!owner) return url.pathname === "/" && request.method === "GET"
-        ? login() : json({ error: "請先登入 GitHub。" }, 401);
       if (url.pathname === "/" && request.method === "GET") {
-        return new Response(page.replace("<body>", `<body data-account="${owner}">`), {
-        headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
-        });
+        return owner ? checklistPage(owner) : login();
       }
-
-      if (url.pathname !== "/api/items") {
-        return json({ error: "找不到頁面。" }, 404);
-      }
-
-      if (request.method === "GET") {
-        return await readItems(env.DB, owner);
-      }
-
-      if (!["POST", "PATCH", "DELETE"].includes(request.method)) {
-        return json({ error: "不支援此操作。" }, 405);
-      }
-
-      // 只接受由本網站送出的 JSON 修改請求。
-      if (
-        request.headers.get("Origin") !== url.origin ||
-        request.headers.get("Content-Type") !== "application/json"
-      ) {
-        return json({ error: "請從清單頁面操作。" }, 403);
-      }
-
-      const data = await readInput(request);
-      if (!data) {
-        return json({ error: "請求格式錯誤或內容太長。" }, 400);
-      }
-
-      if (request.method === "POST") {
-        return await addItem(env.DB, owner, data);
-      }
-
-      if (request.method === "DELETE") {
-        return await deleteItem(env.DB, owner, data);
-      }
-
-      return await setChecked(env.DB, owner, data);
+      if (!owner) return json({ error: "請先登入 GitHub。" }, 401);
+      if (url.pathname === "/api/share") return await manageShare(request, env.DB, owner);
+      if (url.pathname === "/api/items") return await items(request, env.DB, owner, false);
+      return json({ error: "找不到頁面。" }, 404);
     } catch (error) {
       console.error("Checklist request failed", error.name);
       return json({ error: "暫時無法連線到清單，請稍後再試。" }, 503);
@@ -286,6 +315,17 @@ async function deleteItem(db, owner, data) {
 }
 
 // 8. 網頁骨架。標題、按鈕文字和欄位順序可以在這裡改。
+const ownerControls = `<section class="progress-panel" aria-label="清單分享">
+      <button id="copy" type="button">產生分享連結</button>
+      <button id="revoke-share" type="button">撤銷分享</button>
+      <p>持有連結的人可以勾選和新增品項。產生新連結會使舊連結失效。</p>
+      <label id="share-output-label" hidden>分享連結
+        <input id="share-output" type="url" readonly autocomplete="off" spellcheck="false">
+      </label>
+    </section>
+    <form method="post" action="/auth/logout"><button type="submit">登出 GitHub</button></form>`;
+const categoryButton = `<button id="add-category" type="button" aria-label="新增分類區塊" title="新增分類區塊">＋</button>`;
+
 const page = `<!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -300,15 +340,8 @@ const page = `<!doctype html>
     <header class="cover">
       <h1>Seoul Checklist</h1>
 
-      <button id="copy" type="button" aria-label="複製連結" title="複製連結">
-        <svg viewBox="0 0 24 24" width="22" height="22"
-             fill="none" stroke="currentColor" stroke-width="2"
-             stroke-linecap="round" aria-hidden="true">
-          <path d="M10 13a4 4 0 0 0 5.7.1l3.5-3.5a4 4 0 0 0-5.7-5.7l-2 2"/>
-          <path d="M14 11a4 4 0 0 0-5.7-.1l-3.5 3.5a4 4 0 0 0 5.7 5.7l2-2"/>
-        </svg>
-      </button>
     </header>
+    ${ownerControls}
 
     <section class="progress-panel" aria-labelledby="progress-label">
       <div class="progress-heading">
@@ -336,7 +369,7 @@ const page = `<!doctype html>
     <p id="status" role="status"></p>
     <div id="items" class="checklist-grid" aria-label="旅遊品項"></div>
 
-    <button id="add-category" type="button" aria-label="新增分類區塊" title="新增分類區塊">＋</button>
+    ${categoryButton}
   </main>
 </body>
 </html>`;

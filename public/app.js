@@ -1,5 +1,8 @@
 // 1. 找到畫面上的欄位與分類設定
 const intervalMs = 5000;
+const shared = document.body.dataset.shared === "true";
+const shareToken = shared ? location.hash.slice(1) : "";
+let shareExpired = false;
 const defaultCategories = [
   "pre-trip",
   "personal item",
@@ -27,6 +30,7 @@ let latestItems = [];
 
 // 讀取本機儲存的自訂分類
 function getSavedCategories() {
+  if (shared) return [];
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
     return Array.isArray(saved) ? saved : [];
@@ -168,7 +172,8 @@ function render(items) {
         }
       });
 
-      row.append(label, remove);
+      row.append(label);
+      if (!shared) row.append(remove);
       return row;
     });
 
@@ -195,7 +200,15 @@ async function request(method, data) {
     options.body = JSON.stringify(data);
   }
 
-  const response = await fetch("/api/items", options);
+  if (shared) {
+    if (!/^[0-9a-f]{64}$/.test(shareToken)) {
+      stopSharing();
+      throw new Error("分享連結不完整。");
+    }
+    options.headers = { ...options.headers, Authorization: "Bearer " + shareToken };
+  }
+  const response = await fetch(shared ? "/api/shared/items" : "/api/items", options);
+  if (shared && response.status === 401) stopSharing();
   const result = await response.json();
 
   if (!response.ok) {
@@ -206,8 +219,17 @@ async function request(method, data) {
 }
 
 // 4. 從資料庫同步最新狀態。
+function stopSharing() {
+  shareExpired = true;
+  form.hidden = true;
+  list.replaceChildren();
+  progress.value = 0;
+  percent.textContent = "—";
+  inform("分享連結無效或已撤銷，請向清單擁有者索取新連結。", true);
+}
+
 async function refresh() {
-  if (saving) return;
+  if (saving || shareExpired) return;
 
   const attempt = ++generation;
 
@@ -221,7 +243,7 @@ async function refresh() {
       inform("");
     }
   } catch {
-    if (attempt === generation) {
+    if (attempt === generation && !shareExpired) {
       inform("目前無法同步，稍後會再試。", true);
       status.dataset.error = "sync";
     }
@@ -230,7 +252,7 @@ async function refresh() {
 
 // 5. 共用儲存函式。
 async function save(method, data) {
-  if (saving) return false;
+  if (saving || shareExpired) return false;
 
   saving = true;
   generation++;
@@ -256,7 +278,7 @@ async function save(method, data) {
     inform(method === "DELETE" ? "已刪除" : "已儲存");
     return true;
   } catch (error) {
-    inform(error.message || "儲存未確認，請重試。", true);
+    if (!shareExpired) inform(error.message || "儲存未確認，請重試。", true);
     return false;
   } finally {
     saving = false;
@@ -299,15 +321,53 @@ form.addEventListener("submit", async event => {
   }
 });
 
-// 7. 複製同一份清單的網址：改用系統提示框，按確定即關閉不殘留
-document.getElementById("copy").addEventListener("click", async () => {
-  const url = new URL("/", location.href).href;
+const copyShare = document.getElementById("copy");
+const revokeShare = document.getElementById("revoke-share");
+const shareOutput = document.getElementById("share-output");
+const shareOutputLabel = document.getElementById("share-output-label");
 
+async function changeShare(method) {
+  copyShare.disabled = revokeShare.disabled = true;
   try {
-    await navigator.clipboard.writeText(url);
-    window.alert("已複製網站連結！");
-  } catch {
-    window.prompt("請手動複製網站連結", url);
+    const response = await fetch("/api/share", {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    if (method === "DELETE") {
+      shareOutput.value = "";
+      shareOutputLabel.hidden = true;
+      inform("已撤銷分享連結。");
+      return;
+    }
+    shareOutput.value = result.url;
+    shareOutputLabel.hidden = false;
+    try {
+      await navigator.clipboard.writeText(result.url);
+      inform("已複製分享連結。");
+    } catch {
+      shareOutput.focus();
+      shareOutput.select();
+      inform("請複製上方的分享連結。");
+    }
+  } catch (error) {
+    inform(error.message || "處理分享連結時發生錯誤。", true);
+  } finally {
+    copyShare.disabled = revokeShare.disabled = false;
+  }
+}
+
+copyShare?.addEventListener("click", () => {
+  if (window.confirm("產生新連結後，之前傳出的分享連結會失效。要繼續嗎？")) {
+    void changeShare("POST");
+  }
+});
+revokeShare?.addEventListener("click", () => {
+  if (window.confirm("撤銷後，對方就無法再從這個連結開啟清單。要撤銷嗎？")) {
+    void changeShare("DELETE");
   }
 });
 
