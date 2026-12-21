@@ -1,17 +1,16 @@
 {
-  // Workers 上的網站名稱，以及後端入口
-  "name": "chechlist",
+  "name": "chechlist-public",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-
-  // 瀏覽器從 public 資料夾取得樣式和前端程式。
-  "assets": { "directory": "./public" },
-
-  // 後端用 env.DB 存取同一套 D1 資料庫。
-  // 本機試跑可使用下方的測試 ID。公開部署前換成自己的 D1 ID。
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "travel-checklist-simple",
-    "database_id": "39b71c61-a862-4fae-85b0-aebcd66ec8b1"
-  }]
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chechlist-public",
+      "database_id": "5261145e-add3-455c-9065-ee0bf4857b2c"
+    }
+  ]
 }

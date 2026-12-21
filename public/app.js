@@ -7,7 +7,7 @@ const defaultCategories = [
   "daily",
   "other",
 ];
-const storageKey = "seoul_checklist_custom_categories";
+const storageKey = "seoul_checklist_public_categories";
 
 const form = document.getElementById("add");
 const categorySelect = document.getElementById("category");
@@ -305,9 +305,9 @@ document.getElementById("copy").addEventListener("click", async () => {
 
   try {
     await navigator.clipboard.writeText(url);
-    window.alert("已複製共用連結！");
+    window.alert("已複製網站連結！");
   } catch {
-    window.prompt("請手動複製共用連結", url);
+    window.prompt("請手動複製網站連結", url);
   }
 });
 
