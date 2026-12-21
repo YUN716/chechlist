@@ -7,7 +7,7 @@ const defaultCategories = [
   "daily",
   "other",
 ];
-const storageKey = "seoul_checklist_public_categories";
+const storageKey = `seoul_checklist_public_categories:${document.body.dataset.account}`;
 
 const form = document.getElementById("add");
 const categorySelect = document.getElementById("category");

@@ -12,5 +12,6 @@
       "database_name": "chechlist-public",
       "database_id": "5261145e-add3-455c-9065-ee0bf4857b2c"
     }
-  ]
+  ],
+  "keep_vars": true
 }

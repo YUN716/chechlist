@@ -135,7 +135,7 @@ export default {
       if (!owner) return url.pathname === "/" && request.method === "GET"
         ? login() : json({ error: "請先登入 GitHub。" }, 401);
       if (url.pathname === "/" && request.method === "GET") {
-        return new Response(page, {
+        return new Response(page.replace("<body>", `<body data-account="${owner}">`), {
         headers: { ...headers, "Content-Type": "text/html; charset=utf-8" },
         });
       }

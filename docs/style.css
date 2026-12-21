@@ -1,0 +1,372 @@
+/* 1. 全站主色、輔色、字體與底色。 */
+:root {
+  --primary: #5151A2;
+  --secondary: #A6A6D2;
+  font: 100% system-ui, sans-serif;
+  color: #262649;
+  background: #f1f1f9;
+  accent-color: var(--primary);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+main {
+  max-width: 42rem;
+  margin: auto;
+  padding: 1rem 1rem 3rem;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+/* 2. 首爾照片封面：高度縮小，標題放在正中間下方 */
+.cover {
+  position: relative;
+  display: flex;
+  justify-content: center; /* 水平正中央 */
+  align-items: flex-end;   /* 垂直靠最下方 */
+
+  width: 100vw;
+  left: 50%;
+  right: 50%;
+  margin-left: -50vw;
+  margin-right: -50vw;
+  
+  aspect-ratio: 1024 / 600;
+  max-height: 75vh;
+  min-height: 15rem;
+  padding: clamp(1rem , 3vw, 2rem);
+  box-sizing: border-box;
+  border-radius: 0;
+  background-color: var(--primary);
+  background-image:
+    linear-gradient(0deg, rgba(24, 22, 60, 0.85), rgba(24, 22, 60, 0.12) 78%),
+    url("https://sto3788.visitseoul.net/comm/getImage?srvcId=MEDIA&parentSn=77682&fileTy=MEDIA&fileNo=1&watermark=N");
+  background-size: cover;
+  background-position: center 35%;
+}
+
+/* 調整 font-size 可改標題大小。clamp 會依螢幕寬度調整。 */
+.cover h1 {
+  margin: 0;
+  text-align: center;
+  color: white;
+  font-family: "Times New Roman", Times, serif;
+  white-space: nowrap;
+  font-size: clamp(2.2rem, 9.5vw, 5.5rem); /* 配合縮小後的圖片微調字體大小 */
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: 0.06rem;
+}
+
+.progress-panel,
+form,
+ul,
+.checklist-grid,
+#status {
+  width: min(100% - 2rem, 52rem); /* 手機左右各留 1rem 間距，電腦最大寬度 672px */
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+/* 3. 封面右上角的圓形連結圖示按鈕。 */
+#copy {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: var(--primary);
+}
+
+#copy:focus-visible {
+  outline-color: white;
+}
+
+/* 4. 進度條。淺藍紫是底色，深藍紫是完成部分。 */
+.progress-panel {
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  background: white;
+}
+
+.progress-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+#percent {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.7rem;
+  margin-top: 0.55rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  color: var(--primary);
+  background: var(--secondary);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--secondary);
+}
+
+progress::-webkit-progress-value {
+  border-radius: 1rem;
+  background: var(--primary);
+}
+
+progress::-moz-progress-bar {
+  border-radius: 1rem;
+  background: var(--primary);
+}
+
+/* 5. 新增品項的輸入欄和按鈕。 */
+form {
+  margin-bottom: 1rem;
+}
+
+form label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.fields input,
+.fields button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.55rem;
+  box-sizing: border-box;
+}
+
+.fields input {
+  width: 100%;
+  border: 1px solid var(--secondary);
+}
+
+.fields button {
+  border: 0;
+  color: white;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--primary);
+  cursor: pointer;
+}
+
+/* 6. 清單和勾選框。勾選後，品項名稱會加上刪除線。 */
+ul {
+  padding: 0.3rem 0.85rem;
+  border-radius: 0.9rem;
+  background: white;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+li + li {
+  border-top: 1px solid #e7e7f2;
+}
+
+li label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.65rem 0;
+  cursor: pointer;
+}
+
+li input {
+  flex-shrink: 0;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+}
+
+li span {
+  overflow-wrap: anywhere;
+}
+
+li input:checked + span {
+  color: #5b5b78;
+  text-decoration: line-through;
+}
+
+/* 7. 每列右側的刪除按鈕：自動隱藏原本文字，改為極簡「×」圓形小符號 */
+.remove {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  font-size: 0; /* 隱藏原本按鈕裡的「刪除」文字，保留無障礙與 JS 點擊功能 */
+  color: #7a7a99;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.remove::before {
+  content: "✕";
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.remove:hover,
+.remove:focus-visible {
+  color: #992d27;
+  background: #fdecea;
+}
+
+#status {
+  min-height: 1.4rem;
+  margin-top: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+#status[data-error] {
+  color: #992d27;
+}
+
+/* 響應式分類網格：手機單欄、電腦自動雙欄並排 */
+.checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  align-items: start; /* 各卡片依自身內容高度展開，不強迫等高 */
+}
+
+/* 單一分類卡片區塊 */
+.category-card {
+  padding: 1rem 1.1rem;
+  border-radius: 0.9rem;
+  background: white;
+  box-shadow: 0 2px 10px rgba(24, 22, 60, 0.04);
+}
+
+/* 區塊分類標題 */
+.category-title {
+  font-family: "Times New Roman", Times, serif;
+  margin: 0 0 0.5rem 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--secondary);
+  color: var(--primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: capitalize
+}
+
+/* 卡片內的 ul 取消重複的背景色與邊距 */
+.category-card ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* 分類區塊尚無品項時的提示文字 */
+.empty-hint {
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.5rem 0;
+  text-align: center;
+  color: #8c8ca6;
+  font-size: 0.95rem;
+}
+
+/* 下拉選單文字也套用字首大寫 */
+#category {
+  text-transform: capitalize;
+}
+
+/* 右下角圓形「+」懸浮按鈕 */
+#add-category {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  font-size: 1.65rem;
+  font-weight: 400;
+  line-height: 1;
+  background: var(--primary);
+  box-shadow: 0 4px 14px rgba(24, 22, 60, 0.3);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#add-category:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 18px rgba(24, 22, 60, 0.38);
+}
+
+#add-category:active {
+  transform: scale(0.96);
+}
+
